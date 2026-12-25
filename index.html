@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Retire Orbit｜個人財務與退休 3D 儀表板</title>
+  <meta name="theme-color" content="#000000" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='10' fill='none' stroke='%2300f0ff' stroke-width='3'/><circle cx='16' cy='16' r='3' fill='%23ff2bd6'/></svg>" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="stage"></div>
+
+  <!-- 頂部 HUD：關鍵數字 -->
+  <header class="hud">
+    <div class="brand"><button type="button" id="privacyBtn" class="eye" aria-pressed="false" title="隱藏金額">👁</button><span class="dot"></span>RETIRE<b>ORBIT</b><span class="hello" id="hello"></span></div>
+    <div class="kpis">
+      <div class="kpi" data-kpi="netWorth"><small>淨資產</small><b>—</b></div>
+      <div class="kpi" data-kpi="monthlyNet"><small>每月結餘</small><b>—</b></div>
+      <div class="kpi" data-kpi="savingsRate"><small>儲蓄率</small><b>—</b></div>
+      <div class="kpi" data-kpi="fireAge"><small>財務自由</small><b>—</b></div>
+      <div class="kpi" data-kpi="countdown"><small>距離退休</small><b>—</b></div>
+      <div class="kpi" data-kpi="gap"><small>退休還差</small><b>—</b></div>
+    </div>
+  </header>
+
+  <!-- 左側輸入面板 -->
+  <aside class="panel" id="panel">
+    <nav class="tabs">
+      <button data-tab="income" class="active">收入</button>
+      <button data-tab="expense">支出</button>
+      <button data-tab="invest">資產</button>
+      <button data-tab="summary">總表</button>
+      <button data-tab="retire">退休</button>
+      <button data-tab="data">資料</button>
+      <button class="collapse" id="collapse" title="收合／展開面板" aria-label="收合／展開面板">❮</button>
+    </nav>
+
+    <section data-pane="income" class="active">
+      <h2>收入 <em id="incomeTotal"></em></h2>
+      <h3>薪資 <em id="salaryTotal"></em></h3>
+      <div class="list" id="salaryList"></div>
+      <button class="add" data-add="salaries">＋ 新增一段薪資</button>
+      <p class="hint" id="salaryHint"></p>
+      <h3>其他收入</h3>
+      <div class="list" id="incomeList"></div>
+      <button class="add" data-add="incomes">＋ 新增收入</button>
+      <p class="hint">退休後：薪資<b>停止</b>計入；股息、租金、其他<b>持續</b>；年金/退休金<b>退休後才開始</b>。</p>
+    </section>
+
+    <section data-pane="expense">
+      <h2>支出 <em id="expenseTotal"></em></h2>
+      <div class="etabs" id="expenseMode" role="tablist">
+        <button type="button" data-emode="fixed" class="active">🏠<span>固定開支</span></button>
+        <button type="button" data-emode="subs">📺<span>訂閱類</span></button>
+        <button type="button" data-emode="tax">🧾<span>稅務</span></button>
+        <button type="button" data-emode="ledger">✍️<span>額外記帳</span></button>
+      </div>
+      <div data-epane="fixed">
+        <p class="hint">每月／每年都會發生的開銷：房租、保險、孝親費…（訂閱、稅務請到各自分頁選）</p>
+        <div class="list" id="expenseList"></div>
+        <button class="add" data-add="expenses">＋ 自訂固定開支</button>
+        <details class="tpl" open>
+          <summary>常用模板（點選加入，再點一次取消）</summary>
+          <div id="tplCatalog"></div>
+          <p class="hint">金額是常見參考值，加入後請改成你自己的。</p>
+        </details>
+        <h3>貸款（有年限）<em id="loanTotal"></em></h3>
+        <div class="list" id="loanList"></div>
+        <button class="add" data-add="loans">＋ 新增貸款</button>
+        <p class="hint">房貸、車貸、信貸…填<b>每月還款</b>與<b>最後一年（西元）</b>。繳完那年之後，總表的未來預估自動不再扣這筆。</p>
+      </div>
+      <div data-epane="subs" hidden>
+        <h3>我的訂閱 <em id="subTotal"></em></h3>
+        <div class="list" id="subList"></div>
+        <button class="add" data-add="subs">＋ 自訂訂閱</button>
+        <h3>點選方案加入（再點一次取消）</h3>
+        <input type="search" id="subSearch" placeholder="搜尋：Netflix、Claude、iCloud…" />
+        <div id="subCatalog"></div>
+        <p class="hint">價格為 <span id="subsUpdated"></span> 台灣參考價，實際以官網為準；美元計價方案用即時匯率換算。加入後金額可自行修改。</p>
+      </div>
+      <div data-epane="tax" hidden>
+        <h3>我的稅務 <em id="taxTotal"></em></h3>
+        <div class="list" id="taxList"></div>
+        <button class="add" data-add="taxes">＋ 自訂稅目</button>
+        <h3>點選稅目加入（再點一次取消）</h3>
+        <div id="taxCatalog"></div>
+        <p class="hint">牌照稅、燃料費依財政部／交通部公告稅額（自用）。綜所稅用 115 年度數值試算：免稅額 10.1 萬、標準扣除 13.6 萬、薪資扣除 22.7 萬，單身只有薪資；有扶養、列舉扣除或其他所得，請改成自訂金額。房屋稅、地價稅因人而異，照稅單填。</p>
+      </div>
+      <div data-epane="ledger" hidden>
+        <div class="ledger-head">
+          <select id="ledgerMonth"></select>
+          <span>本月合計 <b id="ledgerMonthTotal">—</b></span>
+        </div>
+        <div class="list" id="ledgerList"></div>
+        <button class="add" data-add="ledger">＋ 記一筆</button>
+        <p class="hint">額外開支取<b>近 3 個月的月平均</b>（目前 <b id="ledgerAvg">—</b>／月）計入每月支出與未來預估。</p>
+      </div>
+    </section>
+
+    <section data-pane="invest">
+      <h2>存款帳戶 <em id="cashTotal"></em></h2>
+      <div class="list" id="accountList"></div>
+      <button class="add" data-add="accounts">＋ 新增帳戶</button>
+      <p class="hint">銀行戶頭、證券交割戶、外幣帳戶…美元帳戶會用即時匯率換算台幣。</p>
+      <h2 class="mt">股票持股 <em id="investTotal"></em></h2>
+      <div class="quote-bar">
+        <button id="refreshQuotes" class="ghost">⟳ 更新報價</button>
+        <span id="quoteStatus">—</span>
+      </div>
+      <div class="list holdings" id="holdingList"></div>
+      <button class="add" data-add="holdings">＋ 新增持股</button>
+      <p class="hint">台股輸入代號即可（例 2330、0050），自動判斷上市／上櫃；美股輸入 ticker（例 VOO、AAPL）。<b>數量一律填「股數」（零股計）</b>：1 張 = 1000 股，買 2 張就填 2000、零股 35 股就填 35；<b>成本價填每股買進均價</b>，以該市場幣別計。</p>
+    </section>
+
+    <section data-pane="summary">
+      <h2>財務預估總表</h2>
+      <div class="result" id="summaryCards"></div>
+      <h3>資產水位走勢</h3>
+      <div class="chart" id="waterChart"></div>
+      <h3>逐年收支圖 <span class="legend"><i class="lg-inc"></i>收入 <i class="lg-exp"></i>支出 <i class="lg-end"></i>年底資產</span></h3>
+      <div class="chart" id="yearChart"></div>
+      <div class="chart-read" id="yearRead">點／滑過圖表看該年數字</div>
+      <h3>逐年預估表（今日幣值）</h3>
+      <div class="table-wrap"><table class="age-table" id="ageTable" data-projection-table></table></div>
+      <p class="hint">每一列 = 該年齡這一年：年初資產 × 實質報酬 ＋ 收入 − 支出 ＝ 年底資產。退休後收入只剩被動收入與年金，支出改用退休後每月花費。</p>
+    </section>
+
+    <section data-pane="retire">
+      <h2>退休設定</h2>
+      <div class="grid2">
+        <label class="span2">名字<input type="text" data-profile="name" maxlength="20" /></label>
+        <label>目前年齡<input type="number" data-profile="age" inputmode="numeric" min="15" max="100" /></label>
+        <label>預計退休年齡<input type="number" data-profile="retireAge" inputmode="numeric" min="15" max="100" /></label>
+        <label>規劃到幾歲<input type="number" data-profile="lifeExpectancy" inputmode="numeric" min="50" max="120" /></label>
+        <label>年化報酬率 %<input type="number" data-profile="returnRate" inputmode="decimal" step="0.1" /></label>
+        <label>通膨率 %<input type="number" data-profile="inflation" inputmode="decimal" step="0.1" /></label>
+        <label>安全提領率 %<input type="number" data-profile="withdrawRate" inputmode="decimal" step="0.1" min="0.5" /></label>
+        <label class="span2">退休後每月生活費（0 = 沿用目前支出，不含貸款）<input type="number" data-profile="retireMonthlySpend" inputmode="numeric" min="0" step="1000" /></label>
+      </div>
+      <div class="result" id="retireResult"></div>
+      <p class="hint">以「今日幣值」計算：實質報酬 = (1+報酬)/(1+通膨) − 1。退休前每年投入每月結餘 ×12，退休後每年提領退休花費 ×12。</p>
+    </section>
+
+    <section data-pane="data">
+      <h2>資料</h2>
+      <p class="hint">所有資料只存在<b>這台裝置的瀏覽器</b>，不會上傳。換裝置請用匯出／匯入。</p>
+      <div class="btns">
+        <button id="exportBtn" class="ghost">⇩ 匯出 JSON</button>
+        <label class="ghost file">⇧ 匯入 JSON<input type="file" id="importFile" accept="application/json" hidden /></label>
+        <button id="sampleBtn" class="ghost">載入範例資料</button>
+        <button id="resetBtn" class="ghost danger">清空全部</button>
+      </div>
+
+      <h2 class="mt">手機 ↔ 電腦 搬資料</h2>
+      <p class="hint">按「複製資料文字」→ 貼到 LINE 記事本（或傳給自己）→ 在另一台裝置複製那段文字 → 貼進下面框框 → 按「匯入」。</p>
+      <div class="btns">
+        <button id="copyJson" class="ghost">⧉ 複製資料文字</button>
+        <button id="pasteImport" class="ghost">⇪ 匯入下面的文字</button>
+      </div>
+      <textarea id="jsonText" rows="4" placeholder="把複製的資料文字貼在這裡"></textarea>
+
+      <h2 class="mt">名詞說明</h2>
+      <details class="explain" open>
+        <summary>年化報酬率是什麼？</summary>
+        <p>你的資產（股票、基金、存款）<b>平均每年</b>成長幾 %。例如 100 萬、年化 6%，一年後約 106 萬，之後利滾利。</p>
+        <p><b>怎麼算：</b>本工具用「實質報酬」推估 ＝ (1 + 年化報酬) ÷ (1 + 通膨) − 1。6% 報酬、2% 通膨 ≈ 3.92%，代表扣掉物價上漲後真正變多的部分，所以表上的金額都是「今天的購買力」。</p>
+        <p><b>建議值：</b></p>
+        <ul>
+          <li>全股票（如 VOO、0050）長期：<b>6–8%</b>，但單年可能 −30%</li>
+          <li>股債混合（約 6:4）：<b>4–6%</b></li>
+          <li>以定存／儲蓄險為主：<b>1–2%</b></li>
+          <li>規劃時寧可保守，<b>建議填 5–6%</b></li>
+        </ul>
+      </details>
+      <details class="explain">
+        <summary>安全提領率是什麼？</summary>
+        <p>退休後每年從資產拿出幾 % 當生活費，<b>錢還能撐到老、不容易花光</b>的比例。</p>
+        <p><b>怎麼算：</b>退休需要的資產 ＝ 每年要提領的金額 ÷ 提領率。例如每月缺口 3 萬（一年 36 萬）、提領率 4% → 需要 36 ÷ 0.04 ＝ <b>900 萬</b>。這就是上面「財務自由目標」。</p>
+        <p><b>建議值：</b></p>
+        <ul>
+          <li><b>4%</b>：經典「4% 法則」，源自美國研究，退休約 30 年、股債配置下大多能撐住</li>
+          <li><b>3–3.5%</b>：提早退休（要撐 40 年以上）或想更保險</li>
+          <li>超過 5% 風險明顯升高，遇到股災容易提早花光</li>
+        </ul>
+      </details>
+      <details class="explain">
+        <summary>通膨率要填多少？</summary>
+        <p>物價每年上漲的幅度。台灣近年約 <b>2%</b>，保守可填 2.5%。通膨越高，錢實際能買的東西越少。</p>
+      </details>
+      <details class="explain">
+        <summary>財務自由、退休還差多少怎麼看？</summary>
+        <p><b>財務自由年齡</b>：資產第一次達到「財務自由目標」的年紀，之後光靠提領就能生活。</p>
+        <p><b>退休還差</b>：財務自由目標 − 目前總資產。<b>每月需存</b>：要在預計退休年齡剛好達標，每月要存多少（已考慮投資報酬）。如果比你現在的每月結餘還多，代表要多存、晚點退休或降低退休花費。</p>
+      </details>
+    </section>
+  </aside>
+
+  <main class="forecast-view" id="forecastView" aria-labelledby="forecastTitle" hidden>
+    <div class="forecast-heading">
+      <h1 id="forecastTitle">逐年預估</h1>
+      <span>今日幣值・新台幣</span>
+    </div>
+    <div class="table-wrap" role="region" aria-label="逐年預估表" tabindex="0">
+      <table class="age-table" id="mainAgeTable" data-projection-table></table>
+    </div>
+  </main>
+
+  <!-- 底部：主畫面視圖切換 -->
+  <nav class="modes" aria-label="主畫面視圖">
+    <button data-mode="assets" class="active" aria-pressed="true">資產配置</button>
+    <button data-mode="cashflow" aria-pressed="false">每月現金流</button>
+    <button data-mode="retire" aria-pressed="false">退休軌道</button>
+    <button data-mode="forecast" aria-pressed="false" aria-controls="forecastView">逐年預估</button>
+  </nav>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- 貓狗標籤編輯（紙娃娃） -->
+  <div class="modal" id="petModal" hidden>
+    <div class="card pet-card">
+      <h2>貓狗標籤 <small id="petFor"></small></h2>
+      <div class="pet-preview"><img id="petPreview" alt="" /><span id="petEmpty">不放貓狗</span></div>
+      <div class="pet-group"><small>種類</small><div class="chips" data-petopt="species"></div></div>
+      <div class="pet-group"><small>樣式／品種</small><div class="chips" data-petopt="st"></div></div>
+      <div class="pet-group"><small>毛色</small><div class="chips" data-petopt="cid"></div></div>
+      <div class="pet-group"><small>花紋</small><div class="chips" data-petopt="pat"></div></div>
+      <p class="hint">項圈顏色＝這個項目的顏色。</p>
+      <button class="primary" id="petDone" type="button">完成</button>
+    </div>
+  </div>
+
+  <!-- 初次使用：輸入名字與年齡 -->
+  <div class="modal" id="onboard" hidden>
+    <form class="card" id="onboardForm">
+      <div class="brand"><span class="dot"></span>RETIRE<b>ORBIT</b></div>
+      <h2>先認識一下你</h2>
+      <p class="hint">之後都能在「退休」分頁修改。資料只存在這台裝置的瀏覽器。</p>
+      <label>名字<input name="name" required maxlength="20" autocomplete="nickname" /></label>
+      <div class="grid2">
+        <label>目前年齡<input name="age" type="number" inputmode="numeric" required min="15" max="100" value="30" /></label>
+        <label>預計退休年齡<input name="retireAge" type="number" inputmode="numeric" required min="20" max="100" value="60" /></label>
+      </div>
+      <label class="check"><input type="checkbox" name="sample" /> 先放範例收支與持股看看效果</label>
+      <button class="primary" type="submit">開始</button>
+    </form>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

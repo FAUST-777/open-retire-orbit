@@ -1,0 +1,11 @@
+{
+  "name": "retire-orbit",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "個人財務與退休規劃 3D 儀表板（Three.js + Vercel）",
+  "scripts": {
+    "dev": "node dev-server.mjs"
+  },
+  "engines": { "node": ">=18" }
+}
